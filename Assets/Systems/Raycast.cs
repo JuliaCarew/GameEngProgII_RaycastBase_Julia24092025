@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
+using UnityEngine.InputSystem;
 
 public class Raycast : MonoBehaviour
 {
@@ -16,6 +17,7 @@ public class Raycast : MonoBehaviour
     RaycastHit hit;
 
     GameObject currentHighlightedObj;
+    Color originalColor;
 
     void Awake()
     {
@@ -24,65 +26,61 @@ public class Raycast : MonoBehaviour
 
     void FixedUpdate()
     {
-        color = new Color(Random.Range(0F, 1F), Random.Range(0F, 1f), Random.Range(0F, 1f));
-
         if (Physics.Raycast(cam.transform.position, cam.transform.forward, out hit, distance))
         {
             var hitObject = hit.collider.gameObject;
             var hitRend = hitObject.GetComponent<Renderer>();
 
-            if (hit.collider.gameObject.CompareTag("Target"))
+            // highlight logic
+            if (currentHighlightedObj != hitObject)
             {
-                // change to random color of target
-                hitRend.material.color = color;
+                // unhighlight previous
+                Unhighlight();
 
-                // set as highlighted object
-                currentHighlightedObj = hitObject;
-            }
-            else
-            {
-                // draw ray at object hit
-                Debug.DrawRay(cam.transform.position, cam.transform.forward * hit.distance, Color.red); // stop at hit point
-
+                // highlight new
                 Highlight(hitRend, hitObject);
-
-                // debug
-                int roundedDist = Mathf.RoundToInt(hit.distance);
-                Debug.Log("Raycast hit " + hit.collider.gameObject.name + "object at: " + roundedDist + " distance");
             }
+            // if it's a target change its color
+            if (hitObject.CompareTag("Target") && Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                // randomize color only on click
+                color = new Color(Random.Range(0f, 1f), Random.Range(0f, 1f), Random.Range(0f, 1f));
+                hitRend.material.color = color;
+            }
+
+            Debug.DrawRay(cam.transform.position, cam.transform.forward * hit.distance, Color.red);
+            
+            // debug
+            int roundedDist = Mathf.RoundToInt(hit.distance);
+            Debug.Log("Raycast hit " + hit.collider.gameObject.name + "object at: " + roundedDist + " distance");
         }
         else
         {
             // draw green ray if object is out of range
             Debug.DrawRay(cam.transform.position, cam.transform.forward * distance, Color.green);
             // reset color
-            //Unhighlight(hitRend);
+            Unhighlight();
         }
     }
 
     void Highlight(Renderer rend, GameObject obj)
     {
-        if(currentHighlightedObj == null)
-        {
-            // yellow highlight color
-            rend.material.color = Color.yellow;
+        if (rend == null) return;
 
-            // set as highlighted object
-            currentHighlightedObj = obj;
-        }
+        currentHighlightedObj = obj;
+        originalColor = rend.material.color; // current color
+        rend.material.color = Color.yellow;  // highlight color
     }
 
-    void Unhighlight(Renderer rend)
+    void Unhighlight()
     {
         if (currentHighlightedObj != null)
         {
-            // reset color
-            rend.material.color = Color.white;
+            Renderer rend = currentHighlightedObj.GetComponent<Renderer>();
+            if (rend != null)
+                rend.material.color = originalColor; // restore original color
 
-            // set as highlighted object
             currentHighlightedObj = null;
         }
     }
-
-    // instead do SetTarget and ClearTarget
 }
